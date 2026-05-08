@@ -39,6 +39,8 @@ case "$OS" in
         [[ -n "$IFACE" ]] || fail "Armory interface not found. Is the device plugged in and CDC-ECM enumerated?"
         info "Found Armory on $IFACE (MAC $ARMORY_MAC)"
         sudo ifconfig "$IFACE" inet "$HOST_IP" netmask 255.255.255.0 up
+        # BSD ping -W is in milliseconds.
+        PING_W=2000
         ;;
     Linux)
         IFACE=$(ip -o link | awk -v mac="$ARMORY_MAC" 'tolower($0) ~ mac {gsub(":", "", $2); print $2; exit}')
@@ -47,6 +49,8 @@ case "$OS" in
         sudo ip addr flush dev "$IFACE"
         sudo ip addr add "$HOST_IP/24" dev "$IFACE"
         sudo ip link set "$IFACE" up
+        # iputils ping -W is in seconds; passing 2000 here would hang for ~33 min.
+        PING_W=2
         ;;
     *)
         fail "Unsupported OS: $OS"
@@ -54,6 +58,6 @@ case "$OS" in
 esac
 
 info "Priming ARP..."
-ping -c 2 -W 2000 "$DEVICE_IP" >/dev/null 2>&1 || warn "ping to $DEVICE_IP failed — device may still be booting."
+ping -c 2 -W "$PING_W" "$DEVICE_IP" >/dev/null 2>&1 || warn "ping to $DEVICE_IP failed — device may still be booting."
 
 info "Link up: $HOST_IP ($IFACE) ↔ $DEVICE_IP (Armory)"
